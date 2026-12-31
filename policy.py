@@ -1,6 +1,17 @@
 """Playback decisions and telemetry validation without a GUI dependency."""
+import os
 
-STAGES={'decode':'解码取帧','upload':'上传转换','voice':'人声降噪','detect':'区域检测',
+
+def preview_only(options):
+    return bool(options.get('face_preview')) and not any(options.get(k) for k in (
+        'sr', 'motion', 'clean', 'repair', 'plugins', 'extensions', 'voice', '_live_flow'))
+
+
+def generate_identity(options):
+    return preview_only(options) and os.environ.get('CHENGYING_GENERATE') == '1'
+
+
+STAGES={'face':'人物锁定与合成','decode':'解码取帧','upload':'上传转换','voice':'人声降噪','detect':'区域检测',
         'repair':'局部修复','clean':'画面降噪','motion':'补帧','sr':'超分',
         'download':'下载画面','encode_mux':'编码封装','queue':'编码排队'}
 

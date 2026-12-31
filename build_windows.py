@@ -29,7 +29,7 @@ for folder in ('themes','plugins'):
     for path in Path(folder).glob('*.json'): update(path,root/path)
 for path in Path('themes').glob('*.cytheme'): update(path,root/path)
 
-for name in 'docs/SDK.md docs/THEMES.md docs/MACOS.md docs/sdk-signatures.txt models.lock.json process_launch.py assets.py storage.py surface.py extension.py extension_host.py plugin_ipc.py speech.py read_ahead.py segments.py policy.py install_p2_cuda.py player.py compare.py graph.py general_models.py general_inference.py general.lock.json motion_align.py region_track.py cuda_output.py worker.py translation_service.py vault.py services_ui.py captions.py sdk.py theme_pack.py net.py libmpv-2.dll cinema.json detail.json Install.ps1 manual_models.txt README.md LICENSE THIRD_PARTY.md'.split():
+for name in 'docs/SDK.md docs/THEMES.md docs/MACOS.md docs/sdk-signatures.txt models.lock.json process_launch.py assets.py storage.py surface.py extension.py extension_host.py plugin_ipc.py speech.py read_ahead.py segments.py policy.py install_p2_cuda.py player.py player_widgets.py settings_dialogs.py model_center.py face_preview.py face_expression.py face_parts.py face_generator.py face_lock.py docs/FACE.md compare.py graph.py general_models.py general_inference.py general.lock.json motion_align.py region_track.py cuda_output.py worker.py translation_service.py vault.py services_ui.py captions.py sdk.py theme_pack.py net.py libmpv-2.dll cinema.json detail.json Install.ps1 manual_models.txt README.md LICENSE THIRD_PARTY.md'.split():
     update(Path(name),root/name)
 from windows_app import build
 for name in ('media_ui.py','media_art.py','media_catalog.py','media_metadata.py','media_details.py','media_associations.py','media_library.py','media_web.py','docs/LAN_MEDIA.md'):

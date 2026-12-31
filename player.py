@@ -3,7 +3,7 @@ if __name__=='__main__':
     import multiprocessing
     multiprocessing.freeze_support()
 from pathlib import Path
-from process_launch import launch,EpochPipe
+from process_launch import launch,launch_video,EpochPipe,playback_scheduling
 import general_models as gm
 import asr_engines
 BASE=Path(__file__).resolve().parent
@@ -30,501 +30,22 @@ if sys.platform=='win32':
             pass  # Some Windows editions omit the corresponding component.
 from PySide6.QtWidgets import *
 from PySide6.QtCore import *
-from PySide6.QtGui import QShortcut,QKeySequence,QCursor,QPixmap,QPainter,QColor,QIcon,QImage
+from PySide6.QtGui import QShortcut,QKeySequence,QCursor,QPixmap,QColor,QIcon,QImage
 from compare import Compare,nearest
 import mpv, captions as cc,sdk
 import theme_pack
 import pysubs2 as sub
 import assets,extension,translation_service
-from policy import region_data,frame_data,SR_MODELS,SR_SCALES,display_scale,StageTimings,memory_pressure,AdaptiveQuality,AutoDisplay,preserve_source,STAGES,stage_data,buffer_ready
+from policy import generate_identity,region_data,frame_data,SR_MODELS,SR_SCALES,display_scale,StageTimings,memory_pressure,AdaptiveQuality,AutoDisplay,preserve_source,STAGES,stage_data,buffer_ready
 from storage import Store,TranslationPlan,fingerprint
 from surface import VideoSurface
 from services_ui import ServiceDialog
 import vault
-
-def clock(sec):
-    m,s=divmod(int(sec),60)
-    return f'{m:02}:{s:02}'
-
-def button(layout,label,fn):
-    w=QPushButton(label)
-    w.clicked.connect(lambda:fn())
-    layout.addWidget(w)
-    return w
-
-def combo(layout,values,fn=None):
-    w=QComboBox()
-    w.addItems(values)
-    layout.addWidget(w)
-    if fn: w.activated.connect(fn)
-    return w
-
-def skip_icon(forward,color,icon=None):
-    pix=QPixmap(48,48)
-    pix.fill(Qt.transparent)
-    p=QPainter(pix)
-    p.setRenderHint(QPainter.Antialiasing)
-    if not icon and not forward:
-        p.translate(48,0)
-        p.scale(-1,1)
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor(color))
-    if icon:
-        for polygon in theme_pack.icon_points(icon):
-            p.drawPolygon([QPoint(x,y) for x,y in polygon])
-    else:
-        p.drawConvexPolygon([QPoint(7,7),QPoint(32,24),QPoint(7,41)])
-        p.drawRoundedRect(34,7,5,34,2,2)
-    p.end()
-    return QIcon(pix)
-
-
-LAYOUTS=('cinema','reading','studio')
-
-class ThemeEditor(QDialog):
-    def __init__(self,parent,theme):
-        super().__init__(parent)
-        self.setWindowTitle('复制主题 · 预览')
-        form=QFormLayout(self)
-        self.name=QLineEdit()
-        self.name.setMaxLength(24)
-        form.addRow('新名称',self.name)
-        self.slot=QComboBox()
-        self.slot.addItems(['影院控制栏','逐句阅读','双层时间轴'])
-        self.slot.setCurrentIndex(LAYOUTS.index(theme.get('layout','cinema')))
-        form.addRow('布局',self.slot)
-        self.colors=[]
-        for label,value in zip(('底色','面板','文字','强调'),theme['colors']):
-            field=QLineEdit(value)
-            field.setMaxLength(7)
-            self.colors.append(field)
-            form.addRow(label,field)
-        self.metrics={}
-        for key,label in (('radius','圆角'),('padding','留白')):
-            box=QSpinBox()
-            box.setRange(0,16)
-            box.setValue(theme[key])
-            self.metrics[key]=box
-            form.addRow(label,box)
-        self.preview=QLabel()
-        self.preview.setAlignment(Qt.AlignCenter)
-        form.addRow(self.preview)
-        self.message=QLabel()
-        form.addRow(self.message)
-        self.confirm=QPushButton('保存并切换')
-        self.confirm.clicked.connect(self.accept)
-        form.addRow(self.confirm)
-        for field in self.colors: field.textChanged.connect(self.refresh)
-        for box in self.metrics.values(): box.valueChanged.connect(self.refresh)
-        self.refresh()
-
-    def data(self):
-        return sdk.validate_theme(dict(colors=[c.text() for c in self.colors],
-            layout=LAYOUTS[self.slot.currentIndex()],**{k:v.value() for k,v in self.metrics.items()}))
-
-    def refresh(self):
-        try:
-            data=self.data()
-            bg,panel,fg,accent=data['colors']
-            ratio=min(sdk.contrast(a,b) for a in (bg,panel) for b in (fg,accent))
-            self.preview.setStyleSheet(f"background:{panel};color:{fg};border:2px solid {accent};"
-                                      f"border-radius:{data['radius']}px;padding:{data['padding']}px")
-            self.preview.setText('澄映     01:24 / 12:00')
-            self.message.setText(f'最低文字对比度 {ratio:.2f} : 1')
-            self.confirm.setEnabled(True)
-        except ValueError as exc:
-            self.message.setText(str(exc))
-            self.confirm.setEnabled(False)
-
-
-class MediaTimeline(QSlider):
-    def __init__(self,owner):
-        super().__init__(Qt.Horizontal,owner)
-        self.owner=owner
-        self.accent=QColor('#69E3C0')
-        self.cached=[]
-        self.setAccessibleName('播放进度')
-
-    def paintEvent(self,event):
-        super().paintEvent(event)
-        w=self.owner
-        if getattr(w,'themeLayout',0)!=2 or not w.duration: return
-        painter=QPainter(self)
-        scale=(self.width()-14)/w.duration
-        def segment(start,end,y,color):
-            if end<=0 or start>=w.duration: return
-            x=round(max(0,start)*scale)
-            painter.fillRect(7+x,y,max(1,round(min(end,w.duration)*scale)-x),3,color)
-        for cue in w.cues:
-            segment(cue.start/1000,cue.end/1000,1,self.accent)
-        for start,end in self.cached:
-            segment(start,end,self.height()-4,QColor('#A3DACE'))
-        painter.end()
-
-
-DEFAULT_KEYS={
-    'pause':('播放或暂停','Space'),'full':('切换全屏','F'),
-    'panel':('增强面板','A'),'subs':('双语字幕','B'),
-    'back':('后退 5 秒','Left'),'forward':('前进 5 秒','Right'),
-    'louder':('提高音量','Up'),'quieter':('降低音量','Down'),
-    'compare':('按住对比','\\'),'escape':('分层退出','Esc')
-}
-
-
-def checked_keys(mapping):
-    if not isinstance(mapping,dict) or set(mapping)!=set(DEFAULT_KEYS):
-        raise ValueError('快捷键配置不完整')
-    keys={}
-    used={}
-    for name,(label,_) in DEFAULT_KEYS.items():
-        value=mapping[name]
-        if not isinstance(value,str):
-            raise ValueError('快捷键格式无效')
-        seq=QKeySequence.fromString(value,QKeySequence.PortableText)
-        if not value and name!='escape':
-            keys[name]=''
-            continue
-        if seq.count()!=1 or seq[0].key() in (Qt.Key_unknown,Qt.Key_Tab,Qt.Key_Backtab,0):
-            raise ValueError(label+' 需要一个有效按键，Tab 保留给焦点切换')
-        key=seq.toString(QKeySequence.PortableText)
-        if key in used:
-            raise ValueError(f'{label} 与 {used[key]} 使用了相同按键')
-        used[key]=label
-        keys[name]=key
-    return keys
-
-
-class ShortcutEditor(QDialog):
-    def __init__(self,parent):
-        super().__init__(parent)
-        self.setWindowTitle('快捷键设置')
-        layout=QVBoxLayout(self)
-        layout.addWidget(QLabel('选中操作后按键。清空可停用，分层退出必须保留。'))
-        area=QScrollArea()
-        area.setWidgetResizable(True)
-        body=QWidget()
-        form=QFormLayout(body)
-        self.fields={}
-        for name,(label,_) in DEFAULT_KEYS.items():
-            field=QKeySequenceEdit()
-            field.setAccessibleName(label)
-            field.setMaximumSequenceLength(1)
-            field.setClearButtonEnabled(True)
-            field.setKeySequence(parent.shortcuts[name].key())
-            form.addRow(label,field)
-            self.fields[name]=field
-        area.setWidget(body)
-        layout.addWidget(area)
-        self.error=QLabel()
-        self.error.setWordWrap(True)
-        layout.addWidget(self.error)
-        buttons=QHBoxLayout()
-        button(buttons,'恢复默认',self.reset)
-        buttons.addStretch()
-        button(buttons,'取消',self.reject)
-        button(buttons,'保存',self.accept)
-        layout.addLayout(buttons)
-        self.resize(420,440)
-
-    def reset(self):
-        for name,(_,key) in DEFAULT_KEYS.items():
-            self.fields[name].setKeySequence(QKeySequence.fromString(key))
-        self.error.clear()
-
-    def accept(self):
-        try:
-            self.parent().setKeys({k:f.keySequence().toString(QKeySequence.PortableText)
-                                   for k,f in self.fields.items()})
-        except ValueError as exc:
-            self.error.setText(str(exc))
-            return
-        super().accept()
-
-
-class CacheEditor(QDialog):
-    categories={'translations':'翻译缓存','captions':'字幕草稿','history':'播放进度','profiles':'增强设置'}
-
-    def __init__(self,parent):
-        super().__init__(parent)
-        self.setWindowTitle('本地数据与隐私')
-        layout=QVBoxLayout(self)
-        self.counts={}
-        for name,label in self.categories.items():
-            row=QHBoxLayout()
-            self.counts[name]=QLabel()
-            row.addWidget(self.counts[name])
-            row.addStretch()
-            btn=button(row,'清除',lambda n=name:self.erase(n))
-            btn.setAccessibleName('清除'+label)
-            layout.addLayout(row)
-        self.info=QLabel()
-        self.info.setWordWrap(True)
-        layout.addWidget(self.info)
-        days,quota,_=parent.store.policy()
-        form=QFormLayout()
-        self.days=QSpinBox()
-        self.days.setRange(1,3650)
-        self.days.setValue(days)
-        form.addRow('译文保留天数',self.days)
-        self.limit=QSpinBox()
-        self.limit.setRange(1,4096)
-        self.limit.setValue(max(1,quota//1024**2))
-        form.addRow('译文容量上限（MiB）',self.limit)
-        layout.addLayout(form)
-        button(layout,'应用译文缓存策略',self.applyPolicy)
-        button(layout,'检查并清理导出分段…',self.cleanExports)
-        button(layout,'关闭',self.reject)
-        self.refresh()
-
-    def refresh(self):
-        player=self.parent()
-        stats=player.store.usage()
-        stats['history']+=len(player.legacyHistory())
-        for name,label in self.categories.items():
-            self.counts[name].setText(f'{label} · {stats[name]} 条')
-        days,quota,used=player.store.policy()
-        self.info.setText(f'磁盘译文正文 {used:,} 字节 / {quota//1024**2} MiB，保留 {days} 天。'
-                          f'内存译文 {len(player.store.memory)} 条。超限先删除最早写入的译文。'
-                          '手动保存的字幕草稿单独保留 90 天。')
-
-    def erase(self,name):
-        if QMessageBox.question(self,'清除本地数据',f'删除全部{self.categories[name]}？此操作无法撤销。')!=QMessageBox.Yes:
-            return
-        player=self.parent()
-        if name=='translations': player.translationPlan=None
-        if name=='history':
-            for key in player.legacyHistory(): player.settings.remove(key)
-            player.settings.sync()
-            player.skipHistory=True
-        player.store.clear_category(name)
-        self.refresh()
-
-    def cleanExports(self):
-        from segments import inventory,discard,ExportBusy
-        folder=QFileDialog.getExistingDirectory(self,'选择曾经导出增强副本的目录')
-        if not folder: return
-        try:
-            items=inventory(folder)
-        except OSError:
-            QMessageBox.warning(self,'无法检查','请确认目录存在且可读取')
-            return
-        if not items:
-            QMessageBox.information(self,'导出分段','未发现可清理的分段。正在处理的任务会自动跳过。')
-            return
-        size=sum(n for _,n,_ in items)
-        if QMessageBox.question(self,'清除导出分段',
-            f'发现 {len(items)} 个未完成任务，共 {size/1024**2:.2f} MiB。'
-            '清除后这些任务需要重新预处理。保留原片与已导出文件，继续？')!=QMessageBox.Yes:
-            return
-        removed=0
-        for path,_,_ in items:
-            try:
-                discard(path)
-                removed+=1
-            except (ExportBusy,ValueError,OSError):
-                continue
-        QMessageBox.information(self,'导出分段',f'清理完成 {removed} / {len(items)}。忙碌或无法访问的任务已跳过。')
-
-    def applyPolicy(self):
-        days,quota,_=self.parent().store.policy()
-        new=(self.days.value(),self.limit.value()*1024**2)
-        if (new[0]<days or new[1]<quota) and QMessageBox.question(
-            self,'缩减缓存','将立即删除过期或超出上限的旧译文，继续？')!=QMessageBox.Yes:
-            return
-        self.parent().store.configure(*new)
-        self.refresh()
-
-
-class ModelCenter(QDialog):
-    progress=Signal(str,int,int)
-    finishedTask=Signal(str)
-
-    def __init__(self,parent):
-        super().__init__(parent)
-        self.setWindowTitle('模型管理')
-        self.resize(480,460)
-        self.busy=False
-        self.stop=threading.Event()
-        outer=QVBoxLayout(self)
-        self.options=QWidget()
-        outer.addWidget(self.options)
-        l=QVBoxLayout(self.options)
-        self.choice=combo(l,['基础模型 · Tiny 与 Qwen 0.5B','听写 · Whisper large-v3-turbo','翻译 · Qwen 1.5B',
-                             '历史听写 · Tiny 2023-03-23','历史翻译 · Qwen2 0.5B'])
-        self.where=QLabel()
-        self.where.setWordWrap(True)
-        self.where.setTextFormat(Qt.PlainText)
-        l.addWidget(self.where)
-        self.browse=button(l,'选择可选模型目录…',self.choose)
-        actions=QHBoxLayout()
-        l.addLayout(actions)
-        button(actions,'校验',lambda:self.start('verify'))
-        button(actions,'离线导入…',lambda:self.start('import'))
-        button(actions,'模型下载链接',self.links)
-        row=QHBoxLayout()
-        l.addLayout(row)
-        self.optionalButtons=[button(row,label,lambda a=action:self.start(a)) for label,action in
-                              [('移至回收区','retire'),('恢复','restore'),('永久删除回收项','remove')]]
-        versions=QHBoxLayout()
-        l.addLayout(versions)
-        self.activate=button(versions,'校验并启用此版本',lambda:self.start('activate'))
-        self.bundled=button(versions,'切回基础版本',lambda:self.start('bundled'))
-        self.choice.currentIndexChanged.connect(self.refresh)
-        self.bar=QProgressBar()
-        outer.addWidget(self.bar)
-        self.status=QLabel('模型需自行下载。查看链接和保存位置后，按目录放置或离线导入。')
-        self.status.setWordWrap(True)
-        self.status.setTextFormat(Qt.PlainText)
-        outer.addWidget(self.status)
-        self.pause=button(outer,'暂停传输',self.cancel)
-        self.pause.setEnabled(False)
-        button(outer,'关闭',self.reject)
-        self.progress.connect(self.report)
-        self.finishedTask.connect(self.doneTask)
-        self.refresh()
-
-    def refresh(self):
-        self.name=[None,'turbo',assets.QUALITY,assets.TINY_OLD,assets.QWEN_OLD][self.choice.currentIndex()]
-        version=self.name in (assets.TINY_OLD,assets.QWEN_OLD)
-        self.activate.setVisible(version)
-        self.bundled.setVisible(version)
-        self.browse.setEnabled(bool(self.name))
-        for btn in self.optionalButtons: btn.setEnabled(bool(self.name))
-        if self.name:
-            existing=assets.extra_path(self.name,self.parent().modelRoot)
-            self.folder=Path(self.parent().modelRoot) if self.parent().modelRoot else (
-                existing.parent if existing else Path.home()/'.chengying'/'Models')
-            rows=assets.optional_entries(self.name)
-        else:
-            self.folder=assets.BASIC
-            rows=list(assets.base_entries())
-        total=sum(row['bytes'] for _,row,_ in rows)
-        saved=sum(p.stat().st_size for rel,row,_ in rows
-                  if (p:=assets.partial(self.folder/rel,row)).is_file())
-        found=sum((self.folder/rel).is_file() for rel,_,_ in rows)
-        self.where.setText(f'{self.folder}\n已有文件 {found}/{len(rows)} · 模型 {total/1024**2:.1f} MiB · 暂存 {saved/1024**2:.1f} MiB')
-
-        if version:
-            chosen=self.parent().tinyRevision if self.name==assets.TINY_OLD else self.parent().qwenRevision
-            self.where.setText(self.where.text()+('\n当前默认使用此版本' if chosen else '\n当前默认使用基础版本'))
-
-    def links(self):
-        from PySide6.QtWidgets import QTextBrowser
-        from html import escape
-        dlg=QDialog(self)
-        dlg.setWindowTitle('模型下载链接与保存位置')
-        dlg.resize(730,540)
-        view=QTextBrowser()
-        view.setOpenExternalLinks(True)
-        QVBoxLayout(dlg).addWidget(view)
-        parts=['<h2>按需下载</h2>普通播放无需模型。点击文件名用浏览器下载，按显示的相对路径保存，必要时改名。请先阅读来源许可。放好后重启播放器。']
-        def group(title,folder,entries):
-            parts.append(f'<h3>{escape(title)}</h3><p>{escape(str(folder))}</p>')
-            seen=set()
-            for rel,size,url in entries:
-                repo=url.split('/resolve/')[0].split('/releases/download/')[0]
-                if repo not in seen:
-                    parts.append(f'<p><a href="{escape(repo)}">{escape(repo)}</a></p>')
-                    seen.add(repo)
-                parts.append(f'<a href="{escape(url)}">{escape(str(rel))}</a> · {size/1048576:.2f} MiB<br>')
-        rows=assets.optional_entries(self.name) if self.name else assets.base_entries()
-        group(self.choice.currentText(),self.folder,((r,m['bytes'],u) for r,m,u in rows))
-        for title,names in [('高质量视频处理 · 需全部五项',gm.VIDEO.values()),('Whisper large-v3',gm.ASR),('Qwen 7B',[gm.LLM])]:
-            group(title,gm.ROOT,((n,gm.LOCK[n][0],gm.LOCK[n][2]) for n in names))
-        parts.append('<p>轻量 .pt、定制 ArtCNN 和实时补帧派生文件暂无公开下载地址。以下扩展识别引擎还需相应运行库。</p>')
-        from install_asr import lock
-        for key,(repo,rev,files) in lock.items():
-            group(asr_engines.NAMES[key],asr_engines.ROOT/key,
-                  ((n,m[0],f'https://huggingface.co/{repo}/resolve/{rev}/{n}') for n,m in files.items()))
-        view.setHtml(''.join(parts))
-        dlg.exec()
-
-    def choose(self):
-        folder=QFileDialog.getExistingDirectory(self,'选择可选模型目录',str(self.folder))
-        if folder:
-            self.parent().modelRoot=folder
-            self.parent().settings.setValue('models/folder',folder)
-            self.parent().refreshModels()
-            self.refresh()
-
-    def start(self,action):
-        if self.busy: return
-        src=None
-        folder,name=self.folder,self.name
-        if action=='import':
-            src=QFileDialog.getExistingDirectory(self,'选择包含模型文件或子目录的目录')
-            if not src: return
-        if action in ('retire','remove'):
-            prompt='将所选模型移至同目录的回收区？' if action=='retire' else '永久删除回收区内所选模型的文件？此操作无法撤销。'
-            if QMessageBox.question(self,'模型管理',prompt)!=QMessageBox.Yes: return
-        if action!='verify' and self.parent().speech:
-            self.status.setText('请先停止当前字幕任务')
-            return
-        self.action=action
-        self.busy=True
-        self.options.setEnabled(False)
-        self.stop.clear()
-        self.pause.setEnabled(action in ('import','verify'))
-        self.status.setText('正在处理…')
-        self.bar.setRange(0,0)
-        def work():
-            try:
-                if action=='bundled':
-                    for rel,row in assets.inventory():
-                        if rel.parts[1]==('tiny' if name==assets.TINY_OLD else 'qwen.gguf'):
-                            assets.verify(assets.BASIC/rel.relative_to('models'),row)
-                    message='校验通过，已切回基础版本'
-                elif action=='activate':
-                    assets.optional(folder,name=name,progress=self.progress.emit)
-                    message='校验通过，已启用历史版本'
-                elif action in ('retire','remove','restore'):
-                    assets.retire(folder,name,restore=action=='restore',remove=action=='remove')
-                    message={'retire':'已移至回收区','remove':'已永久删除回收项','restore':'校验通过，已恢复'}[action]
-                else:
-                    args=dict(source=src,progress=self.progress.emit,cancel=self.stop)
-                    if name: assets.optional(folder,name=name,**args)
-                    else: assets.install_group(folder,list(assets.base_entries()),**args)
-                    message='校验通过' if action=='verify' else '安装完成，校验通过'
-            except assets.TransferPaused:
-                message='操作已暂停。'
-            except FileExistsError:
-                message='目标已存在，请先处理当前版本或回收项'
-            except FileNotFoundError:
-                message='缺少模型文件，请检查所选模型目录'
-            except ValueError as exc:
-                message='校验失败 · '+str(exc)[:80]
-            except Exception:
-                message='处理失败，请检查可用空间和目录权限。'
-            self.finishedTask.emit(message)
-        threading.Thread(target=work,daemon=True).start()
-
-    def report(self,name,count,total):
-        self.bar.setRange(0,1000 if total else 0)
-        if total: self.bar.setValue(int(1000*count/total))
-        self.status.setText(f'{name} · {count/1024**2:.1f} / {total/1024**2:.1f} MiB' if total else '正在校验 '+name)
-
-    def doneTask(self,message):
-        self.busy=False
-        self.options.setEnabled(True)
-        self.pause.setEnabled(False)
-        self.bar.setRange(0,1000)
-        self.bar.setValue(1000 if '通过' in message else 0)
-        if self.action in ('activate','bundled') and message.startswith('校验通过'):
-            if self.parent().speech:
-                message='字幕任务正在运行，暂未切换版本'
-            else:
-                self.parent().selectRevision(self.name,self.action=='activate')
-        self.status.setText(message)
-        self.parent().refreshModels()
-        self.refresh()
-
-    def cancel(self):
-        self.stop.set()
-        self.status.setText('等待当前读写结束…')
-
-    def reject(self):
-        if self.busy: self.cancel()
-        else: super().reject()
+from model_center import ModelCenter
+from player_widgets import MediaTimeline, button, clock, combo, skip_icon
+from settings_dialogs import (
+    DEFAULT_KEYS, LAYOUTS, CacheEditor, ShortcutEditor, ThemeEditor, checked_keys,
+)
 
 
 class Player(QWidget):
@@ -786,6 +307,11 @@ class Player(QWidget):
         self.clean=combo(l,['画面降噪 · 关','轻度','中度','强'])
         self.repair=combo(l,['去马赛克 · 关','逐帧检测与修复','查看检测区域','自动去马赛克 · 多区域跟踪','查看跟踪区域'])
         self.repair.setToolTip('自动检测方块区域，跟踪并估算补全。无法恢复被遮挡的真实细节。')
+        self.faceCounts = (0,0)
+        self.faceAnchor = None
+        self.facePath = None
+        self.faceButton = button(l,'单人换脸 · 选择照片',self.toggleFace)
+        self.faceButton.setToolTip('仅用于本人或获授权照片。神经网络跟随嘴型和眨眼，仅预览。启用时锁定画面中的目标人物，多人时按从左到右选择。')
         self.exclude=None
         button(l,'设置修复排除区',self.excludeRegion)
         l.addWidget(QLabel('AI 推测补全，细节可能不真实'))
@@ -1329,6 +855,7 @@ class Player(QWidget):
         self.adaptive.configure({})
         self.qualityStatus.clear()
         self.exclude=None
+        self.resetFace()
         self.welcome.hide()
         self.screen.timings.samples.clear()
         self.extraLabel.hide()
@@ -1356,6 +883,9 @@ class Player(QWidget):
 
 
     def stopWorker(self,retain=False):
+        if getattr(self,'restoreScheduling',None):
+            self.restoreScheduling()
+            self.restoreScheduling=None
         self.epoch+=1
         self.vram=None
         self.outputFrames={}
@@ -1553,6 +1083,45 @@ class Player(QWidget):
         if self.engine.currentIndex()!=1: return 'general',SR_SCALES[self.sr.currentIndex()]
         return tuple(SR_MODELS)[self.srModel.currentIndex()],SR_SCALES[self.sr.currentIndex()]
 
+    def resetFace(self):
+        self.faceCounts = (0,0)
+        self.faceAnchor = None
+        self.facePath = None
+        self.faceButton.setText('单人换脸 · 选择照片')
+
+    def toggleFace(self):
+        if self.facePath:
+            self.resetFace()
+        else:
+            if not self.path:
+                self.note.setText('请先打开视频')
+                return
+            paused=self.mp.pause
+            self.mp.pause=True
+            try:
+                from face_preview import FacePreview, video_snapshot
+                frame=video_snapshot(self.mp.command('screenshot-raw','video'))
+                path,_ = QFileDialog.getOpenFileName(self,'选择本人或获授权的单人正脸照片','','照片 (*.jpg *.jpeg *.png *.webp)')
+                if not path:
+                    return
+                preview=FacePreview(path)
+                faces=sorted(preview.candidates(frame),key=lambda p:p[2,0])
+                if not faces:
+                    raise ValueError('当前画面没有清晰人脸，请在目标人物正面出现时再试')
+                index=1
+                if len(faces)>1:
+                    index,ok=QInputDialog.getInt(self,'锁定人物',f'从左到右共 {len(faces)} 人，选择第几位？',1,1,len(faces))
+                    if not ok: return
+                self.faceAnchor=preview.lock(frame,faces[index-1])
+            except Exception as exc:
+                QMessageBox.warning(self,'无法启用换脸',str(exc))
+                return
+            finally:
+                self.mp.pause=paused
+            self.facePath = path
+            self.faceButton.setText('已锁定人物 · 关闭换脸')
+        self.apply()
+
     def options(self):
         fps=self.sourcefps or 24
         rate=[0,min(120,round(self.screen.screen().refreshRate()/self.mp.speed)),2,48,50,60,120][self.motion.currentIndex()]
@@ -1565,6 +1134,9 @@ class Player(QWidget):
             plugins=[self.plugins.item(i).data(Qt.UserRole) for i in range(self.plugins.count())
                      if self.plugins.item(i).checkState()==Qt.Checked])
 
+        if self.facePath:
+            opts['face_preview']=self.facePath
+            opts['_face_anchor']=self.faceAnchor
         opts['plugins']=[d for d in opts['plugins'] if 'op' in d]
         opts['extensions']=self.selectedExtensions('video.transform')
         for key in ('clean','voice','repair','sr','motion'):
@@ -1597,6 +1169,7 @@ class Player(QWidget):
         return opts
 
     def original(self):
+        self.resetFace()
         self.autoDisplay.reset()
         self.adaptive.configure({})
         self.qualityStatus.clear()
@@ -1659,7 +1232,7 @@ class Player(QWidget):
             if native: self.mp.command('change-list','glsl-shaders','append',str(self.rtShader))
             else: self.mp.command('change-list','glsl-shaders','clr','')
             self.shaderOn=native
-        if native and not any(o.get(k) for k in ('motion','clean','voice','repair','plugins','extensions')):
+        if native and not any(o.get(k) for k in ('motion','clean','voice','repair','plugins','extensions','face_preview')):
             o={}
         if ((changed or native) and not o and self.duration and not self.active
                 and not self.pending and self.mp.path==self.path):
@@ -1678,6 +1251,8 @@ class Player(QWidget):
         self.warming=warm
         self.requestedStart=pos
         self.active=o
+        if o.get('face_preview'):
+            self.restoreScheduling=playback_scheduling()
         self.srInfo.setVisible(bool(o.get('sr') or native))
         if native: self.srInfo.setText('ArtCNN C4F16 · 实时 2×')
         elif o.get('sr'):
@@ -1701,6 +1276,7 @@ class Player(QWidget):
                 args['o']['_live_flow']=True
             epoch=self.epoch
             self.nodeCounts={}
+            self.faceCounts=(0,0)
             self.pipeDrained=None
             if reuse:
                 p=self.process
@@ -1712,7 +1288,7 @@ class Player(QWidget):
                     return self.play(pos,o)
             else:
                 args['session']=not o.get('extensions')
-                p=launch(WORKER,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                p=launch_video(WORKER,large_pipe=bool(o.get('face_preview')),stdin=subprocess.PIPE,
                          stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
                 self.process=p
                 p.packets=EpochPipe(p,epoch) if args['session'] else None
@@ -1722,6 +1298,9 @@ class Player(QWidget):
                 def watch(epoch):
                     oom=False
                     for line in p.stderr:
+                        # Windows ORT may write UTF-16 warnings. The trailing
+                        # NUL after a newline prefixes the next worker signal.
+                        line=line.lstrip(b'\x00')
                         if b'cuda out of memory' in line.lower() or b'torch.OutOfMemoryError' in line:
                             oom=True
                         if line.startswith(b'EPOCH '):
@@ -1742,6 +1321,12 @@ class Player(QWidget):
                                 self.eventResult.emit(epoch,'vram',(free,total))
                         if line.startswith(b'REGIONS ') and len(line)<256 and epoch==self.epoch:
                             try: self.eventResult.emit(epoch,'regions',region_data(json.loads(line[8:])))
+                            except ValueError: pass
+                            continue
+                        if line.startswith(b'FACE ') and epoch==self.epoch:
+                            try:
+                                applied,total=map(int,line.split()[1:])
+                                if 0<=applied<=total: self.faceCounts=(applied,total)
                             except ValueError: pass
                             continue
                         if line.startswith(b'FRAMES ') and len(line)<256 and epoch==self.epoch:
@@ -1805,14 +1390,18 @@ class Player(QWidget):
         self.subid=None
         self.expected=self.stream.stream_uri
         buffered=self.policy.currentIndex()==1
-        self.mp.cache='yes' if buffered else 'no'
+        face_buffer=bool(self.active.get('face_preview')) and not buffered
+        self.mp.cache='yes' if buffered or face_buffer else 'no'
         self.mp.demuxer_seekable_cache='yes' if buffered else 'auto'
-        self.mp.cache_pause_initial=buffered
-        self.mp.cache_pause_wait=self.buffer.value()
+        self.mp.cache_pause_initial=buffered or face_buffer
+        self.mp.cache_pause_wait=1 if face_buffer else self.buffer.value()
         # Leave space for the demuxer to cross the playback threshold even
         # when the next audio packet straddles the requested duration.
-        self.mp.demuxer_readahead_secs=self.buffer.value()+2 if buffered else 1
-        self.mp.loadfile(self.expected)
+        self.mp.demuxer_readahead_secs=self.buffer.value()+2 if buffered else (3 if face_buffer else 1)
+        # Multi-face verification can consume several seconds of read-ahead.
+        # Grow it during easy shots without raising the startup threshold.
+        seconds = 6 if generate_identity(self.active) else 4
+        self.mp.loadfile(self.expected,**({'cache_secs':seconds} if face_buffer else {}))
 
     def bufferReady(self):
         if not self.path: return False
@@ -1952,12 +1541,15 @@ class Player(QWidget):
                 if self.sid.currentData(): m.sid=self.sid.currentData()['id']
             else:
                 modes=['通用高画质'] if self.active.get('_general') else []
+                if self.active.get('face_preview'):
+                    modes.append('身份生成预览' if generate_identity(self.active) else '轻量换脸预览')
                 if self.shaderOn: modes.append('ArtCNN 2×')
                 elif self.active.get('sr'): modes.append(f"超分 {self.active.get('_sr_scale',2)}×")
                 if self.active.get('motion'):
                     name='RIFE' if self.appliedNative and self.liveFlow or self.active.get('_general') else '补帧'
                     modes.append(f"{name} {m.container_fps or 0:.2f} fps")
-                self.note.setText(' · '.join(['增强播放',self.device]+modes))
+                device = 'CPU + CUDA' if self.active.get('face_preview') and generate_identity(self.active) else self.device
+                self.note.setText(' · '.join(['增强播放',device]+modes))
             if self.cues: self.showSubs()
         if not self.pending and not self.warming and (self.autoDisplay.sr or self.autoDisplay.motion):
             ratio=self.displayScale()
@@ -1985,6 +1577,8 @@ class Player(QWidget):
             if self.regionStats:
                 r=self.regionStats
                 self.stats.setText(self.stats.text()+f"\n跟踪 · 当前 {r['regions']} 区 · 最长 {r['longest_track']} 帧 · 累计匹配 {r['matched_regions']} · 跳过 {r['skipped_regions']}")
+            if self.active.get('face_preview') and self.faceCounts[1]:
+                self.stats.setText(self.stats.text()+f'\n人物合成 · {self.faceCounts[0]} / {self.faceCounts[1]} 帧')
             if self.outputFrames:
                 f=self.outputFrames
                 self.stats.setText(self.stats.text()+f"\n输出 · 原帧 {f['original']} · 合成 {f['synthesized']} · 保持 {f['held']} · 局部对齐 {f['aligned']}")
@@ -2204,6 +1798,7 @@ class Player(QWidget):
         self.apply()
 
     def clearPicture(self):
+        self.resetFace()
         for box in (self.sr,self.motion,self.clean,self.repair):
             box.setCurrentIndex(0)
         self.apply()
@@ -2857,6 +2452,9 @@ class Player(QWidget):
             self.note.setText('导出已暂停 · 同一目录与参数可恢复')
     def exportVideo(self):
         if not self.path or self.exporter: return
+        if self.facePath or self.active.get('face_preview'):
+            self.note.setText('换脸仅供预览，请先关闭换脸再导出')
+            return
         if self.preserveOriginal(): return
         f,_=QFileDialog.getSaveFileName(self,'导出','enhanced.mkv','Matroska (*.mkv)')
         if not f: return

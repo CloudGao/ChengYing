@@ -8,7 +8,7 @@ out.mkdir(exist_ok=True)
 windows_app.build(out)
 with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED) as z:
     z.write(out/'澄映.exe','澄映.exe')
-    for mask in ['*.py','*.json','*.txt','LICENSE','THIRD_PARTY.md','README.md','themes/*.json','themes/*.cytheme','plugins/*.json','docs/*.md']:
+    for mask in ['*.py','*.json','*.txt','LICENSE','THIRD_PARTY.md','README.md','themes/*.json','themes/*.cytheme','plugins/*.json','docs/*.md','face_assets/*.txt']:
         for p in sorted(Path('.').glob(mask)):
             if not p.name.startswith('test_'):
                 z.write(p)

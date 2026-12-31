@@ -1,0 +1,12 @@
+MediaPipe Selfie Multiclass segmentation (Google)
+ONNX conversion by senty-au
+https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX
+Apache License 2.0 (see mesh-license.txt in this directory).
+
+Local modifications for face_parts.onnx: changed input/output spatial
+dimensions and attention window reshape constants for 128 x 128 crops.
+Removed unused shape initializers. No retraining.
+Original ONNX SHA-256
+35ec1ecd9ee7f85073c99c00020b7f6751b69506eeacf683bc8665f6117f85b0
+Modified ONNX SHA-256
+d2243881290f78d323275e2f181c2daf06879c127daf7594a439c42b1e86e22f

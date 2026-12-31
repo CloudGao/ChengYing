@@ -2,6 +2,10 @@
 
 澄映是一款基于 Python、Qt 和 libmpv 的桌面播放器。可以直接打开本地视频，也可以按需配置语音识别、字幕翻译和画面增强。普通播放无需账号或模型。
 
+## 单人换脸预览（源码）
+
+支持锁定单个目标、跟随表情和保护遮挡区域。默认使用轻量模式，可选 NVIDIA 身份生成研究模式。需自行取得模型，仅使用本人或已获授权的素材。参阅[配置、测试及限制](docs/FACE.md)。已有 Windows 安装包不含本次源码更新。
+
 ## Windows 下载安装
 
 [下载澄映 Windows x64 联网安装包](https://github.com/CloudGao/ChengYing/releases/download/windows-preview/ChengYing-Windows-x64-Setup.exe) · [校验文件](https://github.com/CloudGao/ChengYing/releases/download/windows-preview/SHA256SUMS)

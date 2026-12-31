@@ -1,7 +1,9 @@
+from process_launch import playback_scheduling
 import sys,json,os,time
 from read_ahead import ReadAhead
-from policy import preserve_source,output_size,region_data,frame_data
+from policy import preserve_source,output_size,region_data,frame_data,preview_only,generate_identity
 from contextlib import ExitStack
+from concurrent.futures import Future, ThreadPoolExecutor
 from fractions import Fraction
 import av,numpy as np
 
@@ -17,11 +19,11 @@ class Encoder:
         self.pending=deque()
         self.pool=None
         if parallel:
-            from concurrent.futures import ThreadPoolExecutor
             self.pool=ThreadPoolExecutor(max_workers=1)
 
     def write(self,stream,frame,submitted):
         start=time.perf_counter_ns()
+        if isinstance(frame,Future): frame=frame.result()
         packets=stream.encode(frame)
         tracing=self.trace_video is not None and stream is self.trace_video
         if tracing:
@@ -83,14 +85,43 @@ def audio_position(part,stream,origin,previous_end):
     return relative
 
 
-def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancelled=None):
+class PreviewGraph:
+    """Face-only streams bypass the general Torch graph."""
+    general=False
+    device='cpu'
+    mask_pixels=extensions=tracker=timings=None
+
+    def __init__(self,options):
+        self.o=options.copy()
+        self.count={}
+
+    @staticmethod
+    def audio(pcm,channels,rate):
+        return pcm
+
+
+def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancelled=None,preview=None):
     with ExitStack() as cleanup, ReadAhead(path) as buf, av.open(buf) as src:
         v=src.streams.video[0]
         if preserve_source(v.codec_context.format,v.codec_context.color_trc):
             raise ValueError('HDR / high depth')
-        from graph import Graph
-        g=Graph(o.copy(),weights=weights)
+        lightweight=preview_only(o)
+        if lightweight:
+            g=PreviewGraph(o)
+            v.thread_type='AUTO'
+            v.thread_count=4
+        else:
+            from graph import Graph
+            g=Graph(o.copy(),weights=weights)
         if g.extensions: cleanup.callback(g.extensions.close)
+        if preview is not None:
+            preview.reset()
+        elif o.get('face_preview'):
+            from face_preview import FacePreview
+            preview = FacePreview(o['face_preview'],o.get('_face_anchor'),generate=generate_identity(o))
+        def pixels_for(frame):
+            pixels = frame.to_ndarray(format='rgb24')
+            return preview.apply(pixels) if preview else pixels
         print(g.device,file=sys.stderr,flush=True)
         if warm:
             # Keep the original playing until weights are on the selected device.
@@ -108,10 +139,10 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
         with av.open(out,'w',format='matroska',options={'cluster_time_limit':'150','live':'1'}) as dst, ExitStack() as encoding:
             fps=v.average_rate or Fraction(24)
             rate=o.get('motion') or fps
-            encoder='libx264'
+            encoder='libx264' if 'libx264' in av.codecs_available else 'ffv1'
             width,height=v.codec_context.width,v.codec_context.height
             ow,oh=output_size(width,height,o)
-            if g.device=='cuda' and ow%2==0 and oh%2==0 and o.get('nvenc',True):
+            if (lightweight or g.device=='cuda') and ow%2==0 and oh%2==0 and o.get('nvenc',True):
                 try:
                     probe=av.CodecContext.create('h264_nvenc','w')
                     probe.width,probe.height=ow,oh
@@ -132,13 +163,21 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
             # mpv needs completed keyframe intervals for retained packet seeks.
             if o.get('_seek_cache'):
                 video.codec_context.gop_size=max(1,round((fps*2 if rate==2 else rate)/2))
-            video.codec_context.options=({'preset':'p1','tune':'ull','rc':'constqp','qp':'16','bf':'0','zerolatency':'1'}
-                           if encoder=='h264_nvenc' else {'preset':'ultrafast','tune':'zerolatency','crf':'15'})
+            if encoder=='h264_nvenc':
+                video.codec_context.options={'preset':'p1','tune':'ull','rc':'constqp','qp':'16','bf':'0','zerolatency':'1'}
+            elif encoder=='libx264':
+                video.codec_context.options={'preset':'ultrafast','tune':'zerolatency','crf':'15'}
             if a:
                 audio=dst.add_stream('pcm_s16le',rate=a.codec_context.rate)
                 audio.codec_context.layout=a.codec_context.layout.name
                 rs=av.AudioResampler(format='fltp',layout=a.codec_context.layout,rate=a.codec_context.rate)
+            # With no other picture effects, retain native YUV outside the face.
+            direct=preview is not None and not any(o.get(k) for k in (
+                'sr','repair','clean','motion','extensions','plugins','_live_flow'))
+            if direct:
+                from face_preview import composite_frame
             prev=None
+            last=None
             boundary=None
             audio_end=None
             batch=[]
@@ -155,8 +194,12 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
                 mux.submit(audio,af)
             done=set()
             mux=Encoder(dst,g.timings,encoder=='h264_nvenc' and
-                        video.codec_context.width>=3000 and o.get('_parallel',True),
+                        (direct or video.codec_context.width>=3000) and o.get('_parallel',True),
                         video if o.get('_trace_mux') else None)
+            blender=None
+            if direct and mux.pool:
+                blender=encoding.enter_context(ThreadPoolExecutor(max_workers=1))
+                decoder=encoding.enter_context(ThreadPoolExecutor(max_workers=1))
             encoding.callback(mux.close)
             def emit(y,t,tail=False):
                 for pts,rgb in g.pair(prev,y,last,t,tail):
@@ -168,14 +211,21 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
                     vf.pts=round(pts*90000)
                     mux.submit(video,vf)
             frames=iter(src.decode(*([v,a] if a else [v])))
+            pending=decoder.submit(next,frames,None) if blender else None
             while True:
                 if cancelled and cancelled(): return
-                f=g.timings.wall('decode',next,frames,None) if performance else next(frames,None)
+                if pending:
+                    f=g.timings.wall('decode',pending.result) if performance else pending.result()
+                    if f is not None: pending=decoder.submit(next,frames,None)
+                else:
+                    f=g.timings.wall('decode',next,frames,None) if performance else next(frames,None)
                 if f is None: break
                 if performance and time.monotonic()>=report_at:
                     now=time.monotonic()
                     report_at=now+1
                     print('FRAMES '+json.dumps(frame_data(g.count)),file=sys.stderr,flush=True)
+                    if direct:
+                        print('FACE '+str(g.count.get('face_applied',0))+' '+str(g.count.get('original',0)),file=sys.stderr,flush=True)
                     if g.tracker is not None: print('REGIONS '+json.dumps(region_data(g.count)),file=sys.stderr,flush=True)
                     print('PERF '+json.dumps(g.timings.snapshot(now)),file=sys.stderr,flush=True)
                     if g.device=='cuda' and o.get('_monitor_memory'):
@@ -193,7 +243,7 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
                     if isinstance(f,av.VideoFrame) and boundary is None and prev is not None:
                         if preserve_source(f.format,getattr(f,'color_trc',None)) or f.rotation:
                             raise ValueError('unsupported boundary frame')
-                        boundary=(g.tensor(f.to_ndarray(format='rgb24')),t)
+                        if not direct: boundary=(g.tensor(pixels_for(f)),t)
                     done.add(type(f))
                     if len(done)==(2 if a else 1): break
                     continue
@@ -202,7 +252,20 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
                     if preserve_source(f.format,getattr(f,'color_trc',None)):
                         raise ValueError('HDR / high depth')
                     if f.rotation: raise ValueError('rotated source')
-                    pixels=f.to_ndarray(format='rgb24')
+                    if direct:
+                        f.time_base=Fraction(1,90000)
+                        f.pts=round(t*90000)
+                        vf=g.timings.wall('face',composite_frame,preview,f,blender) if performance else composite_frame(preview,f,blender)
+                        if vf is not f and not isinstance(vf,Future):
+                            vf.time_base=f.time_base
+                            vf.pts=f.pts
+                        mux.submit(video,vf)
+                        g.count['original']=g.count.get('original',0)+1
+                        if preview.expression.overlay is not None:
+                            g.count['face_applied']=g.count.get('face_applied',0)+1
+                        prev,last=True,t
+                        continue
+                    pixels=pixels_for(f)
                     rgb=g.timings.call('upload',g.tensor,pixels) if performance else g.tensor(pixels)
                     if prev is not None: emit(rgb,t)
                     prev,last=rgb,t
@@ -225,7 +288,7 @@ def pipeline(path,out,o,start=0,track=0,span=None,warm=False,weights=None,cancel
             if prev is None: raise ValueError('no frames')
             if boundary is not None:
                 emit(*boundary)
-            else:
+            elif not direct:
                 emit(prev,min(last+duration,span) if span else last+duration,True)
             mux.submit(video,None)
             if a: mux.submit(audio,None)
@@ -260,9 +323,19 @@ class PacketOutput:
 
 def session(args,warm,control):
     import threading
-    from graph import Graph
     options=args['o']
-    weights=Graph(options.copy()).nets
+    weights=None
+    if preview_only(options):
+        playback_scheduling()
+        import cv2
+        cv2.setNumThreads(3)
+    else:
+        from graph import Graph
+        weights=Graph(options.copy()).nets
+    if options.get('face_preview'):
+        from face_preview import FacePreview
+        args['preview']=FacePreview(options['face_preview'],options.get('_face_anchor'),
+                                    generate=generate_identity(options))
     if warm:
         print('READY',file=sys.stderr,flush=True)
         args['start']=float(control.readline())
