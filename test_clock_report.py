@@ -172,3 +172,17 @@ def test_mux_audit_independent_of_full_gate_and_rejects_drain():
         obj[key]=bad
         assert not summarize(records)['processing_gate']
         obj[key]=old
+
+def test_worker_environment_is_preserved(monkeypatch):
+    import os
+    import subprocess
+    import sys
+    from process_launch import launch
+
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', 'parent')
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES='')
+    code = "import os; print(repr(os.environ['CUDA_VISIBLE_DEVICES']))"
+    child = launch([sys.executable, '-c', code], env=env, stdout=subprocess.PIPE)
+    assert child.communicate(timeout=20)[0].strip() == b"''"
+    assert child.returncode == 0
+    assert os.environ['CUDA_VISIBLE_DEVICES'] == 'parent'

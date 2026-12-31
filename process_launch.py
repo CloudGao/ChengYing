@@ -62,6 +62,8 @@ def launch(command, **kwargs):
             and Path(sys.prefix, 'pyvenv.cfg').is_file()
             and Path(sys.executable).parent.name.lower() == 'scripts'
             and getattr(sys, '_base_executable', None)):
-        kwargs['env'] = dict(os.environ, __PYVENV_LAUNCHER__=sys.executable)
+        env = kwargs.get('env')
+        kwargs['env'] = dict(os.environ if env is None else env,
+                             __PYVENV_LAUNCHER__=sys.executable)
         command = [sys._base_executable, *command[1:]]
     return subprocess.Popen(command, **kwargs)
