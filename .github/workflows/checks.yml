@@ -6,10 +6,10 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-      - run: python -m pip install pytest av numpy pysubs2 cryptography
+      - run: python -m pip install pytest av numpy pysubs2 cryptography opencv-python-headless
       - run: python assets.py --manifest-only
-      - run: python -m pytest -q test_models.py test_mac_bundle.py test_translation.py test_clock_report.py test_loop_report.py
+      - run: python -m pytest -q test_models.py test_mac_bundle.py test_translation.py test_clock_report.py test_loop_report.py test_media_library.py test_media_metadata.py
