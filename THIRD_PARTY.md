@@ -12,3 +12,23 @@
 | 语音、翻译与视频模型 | 模型清单只记录来源和完整性信息，使用、微调及再分发请查阅原始模型和转换版本的许可。 |
 
 依赖版本见 requirements.lock、macos.lock、ubuntu.lock。上述说明不构成对第三方软件、模型、商标或专利的额外授权。
+
+## Windows 联网安装包
+
+安装器内含澄映源码、启动器、主题、插件描述和文档。安装器和启动器的对应源码为 Setup.cs、ChengYing.cs、ChengYing.svg、windows_app.py 和 build_setup.py，随同一发行版提供。可在干净的 Windows 源码目录安装 Python 3.11 和 PySide6 Essentials 后执行 python build_setup.py 重建。请勿在含有私人文件的目录构建。
+
+安装时从 [Python](https://www.python.org/downloads/release/python-3119/)、[PyPI](https://pypi.org/) 和 [mpv Windows 构建项目](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) 直接下载下列独立文件。下载地址和 SHA-256 见 [完整清单](windows-downloads.txt)。安装目录保留 Python 的 LICENSE.txt 和 wheel 中的 dist-info 元数据及其许可文件。下表按上游声明列示，不涵盖各库嵌入的所有编解码器。未附带这些第三方二进制、CUDA、模型、演示媒体或密钥。
+
+| 组件 | 上游许可或说明 |
+|---|---|
+| Python 3.11.9 | [PSF 及历史许可](https://docs.python.org/3.11/license.html) |
+| libmpv afd386480 | 按 GPL 构建处理。[构建配置](https://github.com/shinchiro/mpv-winbuild-cmake/tree/75033c1e5b207aee88d0c44a5839331ba64dfb5d)含启用 GPL 的 FFmpeg |
+| python-mpv 1.0.8 | GPL-2.0-or-later 或 LGPL-2.1-or-later，随底层构建核对 |
+| PySide6 Essentials、Shiboken6 6.12.1 | LGPL-3.0-only 或 GPL-2.0-only 或 GPL-3.0-only，各 Qt 模块另查 |
+| av 18.1.1 | BSD-3-Clause，随附的 FFmpeg 与编解码库另计 |
+| NumPy 2.4.6 | BSD-3-Clause、0BSD、MIT、Zlib、CC0-1.0，另见随包声明 |
+| pysubs2 1.8.1 | MIT |
+| cryptography 51.0.1 | Apache-2.0 或 BSD-3-Clause |
+| cffi 2.1.1、pycparser 3.12 | 分别为 MIT-0、BSD-3-Clause |
+
+请勿直接将安装目录重新打包分发。重新分发需另核对应源码、编解码器、Qt 模块及其他组件的许可与专利要求。

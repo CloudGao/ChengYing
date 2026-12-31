@@ -2,6 +2,14 @@
 
 澄映是一款基于 Python、Qt 和 libmpv 的桌面播放器。可以直接打开本地视频，也可以按需配置语音识别、字幕翻译和画面增强。普通播放无需账号或模型。
 
+## Windows 下载安装
+
+[下载澄映 Windows x64 联网安装包](https://github.com/CloudGao/ChengYing/releases/download/windows-preview/ChengYing-Windows-x64-Setup.exe) · [校验文件](https://github.com/CloudGao/ChengYing/releases/download/windows-preview/SHA256SUMS)
+
+适用于带系统 curl 和 tar 的 Windows 10/11 x64。安装器尚未签名，请先用 Get-FileHash 核对 SHA-256。运行后从上游下载约 173 MB [依赖](THIRD_PARTY.md)，无需预装 Python。安装完成后从开始菜单打开「澄映」。卸载或升级前请先退出播放器，在 Windows「已安装的应用」中卸载。程序目录会被移除，请勿在那里保存个人文件。用户目录中的配置、模型和影视库数据保留。
+
+**基础版**提供本地播放、影视库、字幕显示和主题。菜单中依赖 PyTorch、语音识别、离线翻译或视频增强的功能需要另行配置完整开发环境和模型，仅添加权重不足以启用。下文模型设置适用于完整源码环境。
+
 ## 从源码启动
 
 使用 64 位 Python 3.11。建议先在 Windows x64 上试用。安装脚本需要联网取得依赖。Windows 脚本会下载指定版本的 libmpv、嵌入式 Python 和体积较大的 PyTorch 运行库。
