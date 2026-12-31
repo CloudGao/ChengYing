@@ -1,0 +1,59 @@
+[
+  {
+    "manifest": {
+      "api": 1,
+      "id": "cooltone",
+      "version": 1,
+      "name": "冷调",
+      "type": "video.transform",
+      "platforms": [
+        "windows-x64",
+        "linux-x64",
+        "macos-arm64",
+        "macos-x64"
+      ],
+      "permissions": [
+        "video.read",
+        "video.write",
+        "compute.request"
+      ],
+      "devices": [
+        "cuda",
+        "mps",
+        "cpu"
+      ],
+      "timeout_ms": 250,
+      "before": [],
+      "after": []
+    },
+    "publisher": "d6e127517f0ac8c8936234d1ef1094e47de1bb333f15fc21bd4c910fb9918048",
+    "sha256": "adfe4f2f51344374973dcf9ce60d1b3f4aac1474d3339ee33d670c89b348d9a5"
+  },
+  {
+    "manifest": {
+      "api": 1,
+      "id": "typography",
+      "version": 1,
+      "name": "全角标点",
+      "type": "subtitle.layout",
+      "platforms": [
+        "windows-x64",
+        "linux-x64",
+        "macos-arm64",
+        "macos-x64"
+      ],
+      "permissions": [
+        "subtitle.read",
+        "subtitle.write"
+      ],
+      "devices": [
+        "cpu"
+      ],
+      "timeout_ms": 300,
+      "before": [],
+      "after": []
+    },
+    "publisher": "d6e127517f0ac8c8936234d1ef1094e47de1bb333f15fc21bd4c910fb9918048",
+    "sha256": "4d8aeaaa5450f7773cda5bf4d2489c698d3226a52eaf389dea5e944269fcb877"
+  }
+]

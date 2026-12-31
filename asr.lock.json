@@ -1,0 +1,226 @@
+{
+  "parakeet": [
+    "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
+    "bef18eb066808c90bd0f5df5be685767b0732de8",
+    {
+      "model.int8.onnx": [
+        655542604,
+        "3addd00ef5bd1742078389e540b77394e4a508bdf2f4c9ad1b4a76d93e76598e"
+      ],
+      "tokens.txt": [
+        28557,
+        "32c3e67358ed3b00602e68f489c797bc4d28cf12"
+      ]
+    }
+  ],
+  "anime": [
+    "quantumcookie/anime-whisper-ct2-fp16",
+    "8ad0b0053dd0af6e108eea290e6f50a3aea49008",
+    {
+      "config.json": [
+        2394,
+        "75336feae814999bae6ccccdecf177639ffc6f9d"
+      ],
+      "model.bin": [
+        1512927867,
+        "3a20db4ea35c80e0e4302565560de93af7191b24c9e4dcfa67411ce33bc67d7e"
+      ],
+      "preprocessor_config.json": [
+        340,
+        "931c77a740890c46365c7ae0c9d350ba3cca908f"
+      ],
+      "tokenizer.json": [
+        2481381,
+        "9245a4196d0ad912936ecdcd0da3b352193d69b9"
+      ],
+      "vocabulary.json": [
+        1068114,
+        "0adcd01e7c237205d593b707e66dd5d7bc785d2d"
+      ]
+    }
+  ],
+  "kotoba": [
+    "kotoba-tech/kotoba-whisper-v2.0-faster",
+    "f44edd35eaeb2274e85ac7b31fb2c6f59ff1c4bc",
+    {
+      "config.json": [
+        2394,
+        "75336feae814999bae6ccccdecf177639ffc6f9d"
+      ],
+      "model.bin": [
+        1512927867,
+        "60d2bc2e33de9d43f2745be09caefe1161acab670f6796d4a750d8d848382b36"
+      ],
+      "preprocessor_config.json": [
+        340,
+        "931c77a740890c46365c7ae0c9d350ba3cca908f"
+      ],
+      "tokenizer.json": [
+        2481381,
+        "9245a4196d0ad912936ecdcd0da3b352193d69b9"
+      ],
+      "vocabulary.json": [
+        1068114,
+        "0adcd01e7c237205d593b707e66dd5d7bc785d2d"
+      ]
+    }
+  ],
+  "sense": [
+    "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+    "2365baeacb507f821a0c8120fcee3d484dba7a07",
+    {
+      "model.int8.onnx": [
+        239233841,
+        "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+      ],
+      "tokens.txt": [
+        315894,
+        "2cfc92fc2ff26aaa690b7c01fd96b41109413881"
+      ]
+    }
+  ],
+  "qwenja": [
+    "jaykwok/Qwen3-ASR-1.7B-JA-Anime-Galgame",
+    "6db0efecd56d4a7e0003190a6bd4cac056d0f390",
+    {
+      "added_tokens.json": [
+        1566,
+        "0392e6cfed1ceb0679ecad2450fbacc40dfca138"
+      ],
+      "chat_template.json": [
+        1161,
+        "c44736493efd71ec96218cc626904698cdb13235"
+      ],
+      "config.json": [
+        6194,
+        "2bc16c9d4ca08963715cfb94d879799b9adbd0e9"
+      ],
+      "generation_config.json": [
+        142,
+        "7382a4d347c0a865b76bb1b8277f66a5ac312854"
+      ],
+      "merges.txt": [
+        1671853,
+        "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"
+      ],
+      "model.safetensors": [
+        4076191640,
+        "11e6833181be3107ad4384464ba656d3f2c8b773806fe6b7fc615e3eb01bd661"
+      ],
+      "preprocessor_config.json": [
+        330,
+        "8f7f07346466d5d494ec0d4969d1c3d0190eed72"
+      ],
+      "special_tokens_map.json": [
+        1008,
+        "fca9909b535ff91b68474e5ee7258e1574e60d1e"
+      ],
+      "tokenizer.json": [
+        11429499,
+        "0499602714160467f2d68b910651d6216020689f1e016be87a2d0019ee3baeab"
+      ],
+      "tokenizer_config.json": [
+        12487,
+        "b93109843922a40c6654c5449d3bf95372267c66"
+      ],
+      "vocab.json": [
+        2776833,
+        "4783fe10ac3adce15ac8f358ef5462739852c569"
+      ]
+    }
+  ],
+  "qwen": [
+    "Qwen/Qwen3-ASR-1.7B",
+    "7278e1e70fe206f11671096ffdd38061171dd6e5",
+    {
+      "chat_template.json": [
+        1161,
+        "c44736493efd71ec96218cc626904698cdb13235"
+      ],
+      "config.json": [
+        6194,
+        "2bc16c9d4ca08963715cfb94d879799b9adbd0e9"
+      ],
+      "generation_config.json": [
+        142,
+        "7382a4d347c0a865b76bb1b8277f66a5ac312854"
+      ],
+      "merges.txt": [
+        1671853,
+        "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"
+      ],
+      "model-00001-of-00002.safetensors": [
+        4220320824,
+        "a4cd1f1a04d90b757dc7f7dd26254e69a013b19e80efe590a83c6a3bde8608d6"
+      ],
+      "model-00002-of-00002.safetensors": [
+        478200688,
+        "6e0b9d9e09e2e0238e7ef3cc8a484ab387e91b90f1900bedf88bc92d7929ccfc"
+      ],
+      "model.safetensors.index.json": [
+        64821,
+        "1048a4eb4f21fef9aea06d8568a784b2b5595689"
+      ],
+      "preprocessor_config.json": [
+        330,
+        "8f7f07346466d5d494ec0d4969d1c3d0190eed72"
+      ],
+      "tokenizer_config.json": [
+        12487,
+        "b93109843922a40c6654c5449d3bf95372267c66"
+      ],
+      "vocab.json": [
+        2776833,
+        "4783fe10ac3adce15ac8f358ef5462739852c569"
+      ]
+    }
+  ],
+  "qwen06": [
+    "Qwen/Qwen3-ASR-0.6B",
+    "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
+    {
+      "chat_template.json": [
+        1161,
+        "c44736493efd71ec96218cc626904698cdb13235"
+      ],
+      "config.json": [
+        6193,
+        "8113d596dec2d1a2ef4552edfe005ee84d16d9ec"
+      ],
+      "generation_config.json": [
+        142,
+        "7382a4d347c0a865b76bb1b8277f66a5ac312854"
+      ],
+      "merges.txt": [
+        1671853,
+        "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"
+      ],
+      "model.safetensors": [
+        1876091704,
+        "79d6cbd4c98c7bbffe9db2edac07f56cd6637d0d5944b27f6c2b8353840323ea"
+      ],
+      "preprocessor_config.json": [
+        330,
+        "8f7f07346466d5d494ec0d4969d1c3d0190eed72"
+      ],
+      "tokenizer_config.json": [
+        12487,
+        "b93109843922a40c6654c5449d3bf95372267c66"
+      ],
+      "vocab.json": [
+        2776833,
+        "4783fe10ac3adce15ac8f358ef5462739852c569"
+      ]
+    }
+  ],
+  "reazon": [
+    "cstr/reazonspeech-nemo-v2-GGUF",
+    "22799a5919ea26e3c5293fe0e68846fe7918a234",
+    {
+      "reazonspeech-nemo-v2-q8_0.gguf": [
+        667147072,
+        "20b828d05f859a4b0ea0bdcc232cb6e02543d6ddd0b3a1ad1ce37aa56fd7cfd2"
+      ]
+    }
+  ]
+}

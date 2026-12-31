@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "p1",
+  "name": "离线听写",
+  "nodes": [
+    "asr"
+  ],
+  "version": 1,
+  "settings": {
+    "beam": 1
+  },
+  "signature": "fd617c60311a8eecf901f5017962c5c3246e053a719e9f8defd398cd37ce5176be4a44baae21820c8ba98135fe0eb14742be6914e37a12a65a12343f381e690e"
+}

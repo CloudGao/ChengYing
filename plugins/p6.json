@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "p6",
+  "name": "超分",
+  "nodes": [
+    "sr"
+  ],
+  "version": 2,
+  "settings": {
+    "detail": 1
+  },
+  "signature": "81b455161aba21d004d5b37638d0dec5d3cde3c7271e6666592e7b4e82989f3f191370dba1fab68de6e33a45e906d5d4b878a336bccb4ee63a60842827fd6d06"
+}

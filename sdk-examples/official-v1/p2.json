@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "p2",
+  "name": "翻译",
+  "nodes": [
+    "translation"
+  ],
+  "version": 1,
+  "settings": {
+    "tokens": 96
+  },
+  "signature": "f2a28889f9d40d725b47288eae2e2a04db07f5407afb7f627257ae4fa28c0f756e2094cb5724b21bc18ee9ac1bb5ab537a8ab1da9b037c2507f3185bc8d94907"
+}

@@ -1,0 +1,26 @@
+{
+  "api": 1,
+  "id": "cooltone",
+  "version": 1,
+  "name": "冷调",
+  "type": "video.transform",
+  "platforms": [
+    "windows-x64",
+    "linux-x64",
+    "macos-arm64",
+    "macos-x64"
+  ],
+  "permissions": [
+    "video.read",
+    "video.write",
+    "compute.request"
+  ],
+  "devices": [
+    "cuda",
+    "mps",
+    "cpu"
+  ],
+  "timeout_ms": 250,
+  "before": [],
+  "after": []
+}

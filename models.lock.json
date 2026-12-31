@@ -1,0 +1,67 @@
+[
+  {
+    "file": ".\\models\\clean.pt",
+    "bytes": 32549,
+    "sha256": "0884D3FDC08052B794AC16ECEA9E24F90A3D3FD24E39840144C7CA2FE49A798C"
+  },
+  {
+    "file": ".\\models\\detect.pt",
+    "bytes": 32629,
+    "sha256": "0229F6D05A3E7664147BE4482A6E89AF1DE2C70F1265E8DF822824A2021D3ECA"
+  },
+  {
+    "file": ".\\models\\motion.pt",
+    "bytes": 33717,
+    "sha256": "5B04A87955EFC96E9625216AF21D980F3265F05EBC04DCDED34AC5675F60F07B"
+  },
+  {
+    "file": ".\\models\\qwen.gguf",
+    "bytes": 491400032,
+    "sha256": "74A4DA8C9FDBCD15BD1F6D01D621410D31C6FC00986F5EB687824E7B93D7A9DB"
+  },
+  {
+    "file": ".\\models\\repair.pt",
+    "bytes": 33717,
+    "sha256": "6320BE42975171C0FC376A6F691A94D9F28A9511001CDB9627AD8B7B119F068D"
+  },
+  {
+    "file": ".\\models\\sr.pt",
+    "bytes": 34229,
+    "sha256": "D4416A06307E0182C2B6B6D4316364EFD1740BAA015FBE6422C43243F8A24CDF"
+  },
+  {
+    "file": ".\\models\\sr_line.pt",
+    "bytes": 34373,
+    "sha256": "4D4AB6B3DE81D4365CEB968336C18107E14586EBDB4D3ADF5AEC3438D3F88E92"
+  },
+  {
+    "file": ".\\models\\sr_scene.pt",
+    "bytes": 34965,
+    "sha256": "612C272C674A23FFD284D27EECF74427EC7C5D788476A7B6783062E5E19CCD64"
+  },
+  {
+    "file": ".\\models\\voice.pt",
+    "bytes": 8573,
+    "sha256": "2A636041920C98F4A34E455C1506EE186C1A3506A5EC6987F115108D05203CA5"
+  },
+  {
+    "file": ".\\models\\tiny\\config.json",
+    "bytes": 2249,
+    "sha256": "A73A28CDFE1C43CCC7202FA333D1F89C202477271407AE9A7F19AFA52039CAC8"
+  },
+  {
+    "file": ".\\models\\tiny\\model.bin",
+    "bytes": 75538270,
+    "sha256": "DCB76C6586FC06CBDAC6DD21F14CFD129CC4CDD9DCE19BF4FFA62E59CBE6E6D1"
+  },
+  {
+    "file": ".\\models\\tiny\\tokenizer.json",
+    "bytes": 2203239,
+    "sha256": "FB7B63191E9BB045082C79FD742A3106A12C99513AB30DF4A0D47FA6CB6FD0AB"
+  },
+  {
+    "file": ".\\models\\tiny\\vocabulary.txt",
+    "bytes": 459861,
+    "sha256": "34CE3FE1C5041027B3F8D42912270993F986DBC4BB34CF27F951E34A1E453913"
+  }
+]

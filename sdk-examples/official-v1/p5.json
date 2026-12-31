@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "p5",
+  "name": "局部修复",
+  "nodes": [
+    "repair"
+  ],
+  "version": 1,
+  "settings": {
+    "threshold": 0.88
+  },
+  "signature": "623c7299044da668f8214a0260619bb1c2ea10d72f60035330e2d3bd6bd8bd8a609d2d7726060e1a49241f05fc46ccc5219723d91f2a8b11ba7021be02cc550e"
+}

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "p4",
+  "name": "降噪",
+  "nodes": [
+    "clean",
+    "voice"
+  ],
+  "version": 1,
+  "settings": {
+    "strength": 0.8
+  },
+  "signature": "0a3c7347ac0b8d75c4204472df5e882052c7c0508b47343cf8a312b45df22f30790d5dcd63f2bf8b53448183fa6f22be72bb06df68e2f759b61f785b2c85130a"
+}

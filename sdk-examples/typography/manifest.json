@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "id": "typography",
+  "version": 1,
+  "name": "全角标点",
+  "type": "subtitle.layout",
+  "platforms": [
+    "windows-x64",
+    "linux-x64",
+    "macos-arm64",
+    "macos-x64"
+  ],
+  "permissions": [
+    "subtitle.read",
+    "subtitle.write"
+  ],
+  "devices": [
+    "cpu"
+  ],
+  "timeout_ms": 300,
+  "before": [],
+  "after": []
+}

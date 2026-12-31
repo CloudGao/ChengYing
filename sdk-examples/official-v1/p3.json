@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "p3",
+  "name": "双语字幕",
+  "nodes": [
+    "subtitle"
+  ],
+  "version": 1,
+  "settings": {
+    "outline": 1
+  },
+  "signature": "0f443984dc862d0f9aea0ed4f57d8fedea030caef07a4f7779ad513c0a73ac83fca97da2c00f6fe314c5b3bf86e4106fc79aacadc72b5a0587d712ef0b1a5900"
+}

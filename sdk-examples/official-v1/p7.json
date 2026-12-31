@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "p7",
+  "name": "补帧",
+  "nodes": [
+    "motion"
+  ],
+  "version": 1,
+  "settings": {
+    "cut": 0.18
+  },
+  "signature": "8903caa86b056f4485987bd7476449322c8daa92b0c65a0f4257eaedfd4a47a29b12dab174e481409b5289fe0c0afa5b4e8f38738ee750491a4896328baae70c"
+}
