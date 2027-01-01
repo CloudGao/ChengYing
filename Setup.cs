@@ -34,11 +34,25 @@ class Setup {
         foreach(string row in File.ReadAllLines(Path.Combine(dir,"windows-downloads.txt"))){
             var parts=row.Split(' ');
             string url=parts[1], name=Path.GetFileName(url);
-            Console.WriteLine("下载并验证 "+name);
             string file=Path.Combine(dir,name);
+#if EMBED_MPV
+            if(name.EndsWith(".7z")){
+                Console.WriteLine("解包并验证内置 mpv");
+                using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("mpv"))
+                using(var output=File.Create(file)) input.CopyTo(output);
+            } else {
+                string host=new Uri(url).Host;
+                if(host!="www.python.org" && host!="files.pythonhosted.org")
+                    throw new Exception("未知下载源 "+host);
+                Console.WriteLine("下载并验证 "+host+" / "+name);
+                Run(Path.Combine(Environment.SystemDirectory,"curl.exe"),"-q -fsS --proto =https --retry 2 --max-time 900 -o "+Quote(file)+" "+Quote(url),dir);
+            }
+#else
+            Console.WriteLine("下载并验证 "+name);
             string cache=Environment.GetEnvironmentVariable("CHENGYING_DOWNLOAD_CACHE");
             if(cache!=null && File.Exists(Path.Combine(cache,parts[0]))) File.Copy(Path.Combine(cache,parts[0]),file);
             else Run(Path.Combine(Environment.SystemDirectory,"curl.exe"),"-fSL --proto =https --proto-redir =https --retry 2 --max-time 900 -o "+Quote(file)+" "+Quote(url),dir);
+#endif
             Verify(file,parts[0]);
             if(name.EndsWith(".7z")){
                 Run(Path.Combine(Environment.SystemDirectory,"tar.exe"),"-xf "+Quote(file)+" libmpv-2.dll",dir);

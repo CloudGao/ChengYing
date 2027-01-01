@@ -15,11 +15,11 @@
 
 依赖版本见 requirements.lock、macos.lock、ubuntu.lock。上述说明不构成对第三方软件、模型、商标或专利的额外授权。
 
-## Windows 联网安装包
+## Windows 内置 mpv 联网安装包
 
-安装器内含澄映源码、启动器、主题、插件描述和文档。安装器和启动器的对应源码为 Setup.cs、ChengYing.cs、ChengYing.svg、windows_app.py 和 build_setup.py，随同一发行版提供。可在干净的 Windows 源码目录安装 Python 3.11 和 PySide6 Essentials 后执行 python build_setup.py 重建。请勿在含有私人文件的目录构建。
+安装器内含原始 mpv-dev 压缩包、澄映源码、启动器、主题、插件描述和文档。安装器和启动器的对应源码为 Setup.cs、ChengYing.cs、ChengYing.svg、windows_app.py 和 build_setup.py，随同一发行版提供。可在干净的 Windows 源码目录安装 Python 3.11 和 PySide6 Essentials 后执行 python build_setup.py 重建。请勿在含有私人文件的目录构建。
 
-安装时从 [Python](https://www.python.org/downloads/release/python-3119/)、[PyPI](https://pypi.org/) 和 [mpv Windows 构建项目](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) 直接下载下列独立文件。下载地址和 SHA-256 见 [完整清单](windows-downloads.txt)。安装目录保留 Python 的 LICENSE.txt 和 wheel 中的 dist-info 元数据及其许可文件。下表按上游声明列示，不涵盖各库嵌入的所有编解码器。未附带这些第三方二进制、CUDA、模型、演示媒体或密钥。
+构建时从下列 mpv 项目取得原始压缩包并校验，安装时只提取 libmpv-2.dll。构建缓存默认位于 dist/cache，也可设置 CHENGYING_DOWNLOAD_CACHE 指向按 SHA-256 命名的缓存目录。生成的安装器和 SHA256SUMS 位于 dist。安装时从 [Python](https://www.python.org/downloads/release/python-3119/) 和 [PyPI](https://pypi.org/) 下载 Python 与 wheel。mpv 来自 [mpv Windows 构建项目](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) 直接下载下列独立文件。下载地址和 SHA-256 见 [完整清单](windows-downloads.txt)。安装目录保留 Python 的 LICENSE.txt 和 wheel 中的 dist-info 元数据及其许可文件。下表按上游声明列示，不涵盖各库嵌入的所有编解码器。除 mpv-dev 外未附带其他第三方运行库、CUDA、模型、演示媒体或密钥。
 
 | 组件 | 上游许可或说明 |
 |---|---|

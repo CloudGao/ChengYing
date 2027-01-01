@@ -4,13 +4,15 @@
 
 ## 单人换脸预览（源码）
 
-支持锁定单个目标、跟随表情和保护遮挡区域。默认使用轻量模式，可选 NVIDIA 身份生成研究模式。需自行取得模型，仅使用本人或已获授权的素材。参阅[配置、测试及限制](docs/FACE.md)。已有 Windows 安装包不含本次源码更新。
+支持锁定单个目标、跟随表情和保护遮挡区域。默认使用轻量模式，可选 NVIDIA 身份生成研究模式。需自行取得模型，仅使用本人或已获授权的素材。参阅[配置、测试及限制](docs/FACE.md)。身份生成所需的模型与运行环境不随基础版提供。
+
+喜欢澄映？欢迎在 [GitHub](https://github.com/CloudGao/ChengYing) 点个 Star。
 
 ## Windows 下载安装
 
-[下载澄映 Windows x64 联网安装包](https://github.com/CloudGao/ChengYing/releases/download/windows-preview/ChengYing-Windows-x64-Setup.exe) · [校验文件](https://github.com/CloudGao/ChengYing/releases/download/windows-preview/SHA256SUMS)
+[下载澄映 Windows x64 联网安装包](https://github.com/CloudGao/ChengYing/releases/download/windows-mpv/ChengYing-Windows-x64-Setup.exe) · [校验文件](https://github.com/CloudGao/ChengYing/releases/download/windows-mpv/SHA256SUMS)
 
-适用于带系统 curl 和 tar 的 Windows 10/11 x64。安装器尚未签名，请先用 Get-FileHash 核对 SHA-256。运行后从上游下载约 173 MB [依赖](THIRD_PARTY.md)，无需预装 Python。安装完成后从开始菜单打开「澄映」。卸载或升级前请先退出播放器，在 Windows「已安装的应用」中卸载。程序目录会被移除，请勿在那里保存个人文件。用户目录中的配置、模型和影视库数据保留。
+适用于带系统 curl 和 tar 的 Windows 10/11 x64。安装器尚未签名，请先用 Get-FileHash 核对 SHA-256。安装器约 32.5 MB，内置 mpv。运行后从 Python.org 和 PyPI 下载约 140 MB [依赖](THIRD_PARTY.md)，无需预装 Python。安装完成后从开始菜单打开「澄映」。卸载或升级前请先退出播放器，在 Windows「已安装的应用」中卸载。程序目录会被移除，请勿在那里保存个人文件。用户目录中的配置、模型和影视库数据保留。
 
 **基础版**提供本地播放、影视库、字幕显示和主题。菜单中依赖 PyTorch、语音识别、离线翻译或视频增强的功能需要另行配置完整开发环境和模型，仅添加权重不足以启用。下文模型设置适用于完整源码环境。
 
